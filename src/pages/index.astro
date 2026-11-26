@@ -1,17 +1,13 @@
 ---
-import '../styles/global.css';
+import { getEntry } from 'astro:content';
+import ProjectCard from '../components/ProjectCard.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const project = await getEntry('proyectos', 'la-noche-en-blanco');
 ---
 
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hola, mundo</title>
-  </head>
-  <body class="bg-stone-100 text-stone-900 antialiased">
-    <main class="grid min-h-dvh place-items-center px-6 text-center">
-      <h1 class="text-5xl font-semibold tracking-tight sm:text-7xl">Hola, mundo</h1>
-    </main>
-  </body>
-</html>
+<BaseLayout description="La Noche en Blanco, un proyecto de Syn-Tec.">
+  <div class="py-12 md:py-20">
+    {project && <ProjectCard project={project} featured />}
+  </div>
+</BaseLayout>

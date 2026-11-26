@@ -1,0 +1,23 @@
+---
+interface Props {
+  photo: { url: string; alt: string };
+  widths: number[];
+  sizes: string;
+  eager?: boolean;
+}
+
+const { photo, widths, sizes, eager = false } = Astro.props;
+const srcset = widths.map((width) => `${imageUrl(photo.url, width)} ${width}w`).join(', ');
+import { imageUrl } from '../lib/cloudinary';
+---
+
+<img
+  class="block h-full w-full object-cover"
+  src={imageUrl(photo.url, widths[1])}
+  srcset={srcset}
+  sizes={sizes}
+  alt={photo.alt}
+  decoding="async"
+  loading={eager ? 'eager' : 'lazy'}
+  fetchpriority={eager ? 'high' : undefined}
+/>

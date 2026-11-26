@@ -1,1 +1,47 @@
 @import "tailwindcss";
+
+@theme {
+  --color-accent: #f1d587;
+  --color-muted: #bfbab2;
+}
+
+@layer base {
+  body {
+    @apply bg-[#161514] text-[#f6f1e9];
+  }
+
+  a:focus-visible {
+    @apply outline-2 outline-offset-4 outline-accent;
+  }
+}
+
+@layer components {
+  .shell {
+    width: min(100% - 2.5rem, 75rem);
+    margin-inline: auto;
+  }
+
+  .display-title,
+  .card-title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 400;
+    letter-spacing: -0.05em;
+  }
+
+  .display-title {
+    font-size: clamp(3rem, 7vw, 6rem);
+    line-height: 0.95;
+  }
+
+  .card-title {
+    @apply text-4xl;
+  }
+
+  .project-description {
+    @apply max-w-[44ch] text-base leading-relaxed text-muted sm:text-lg;
+  }
+
+  .photo-frame {
+    @apply aspect-[3/2] overflow-hidden rounded-sm bg-[#282521];
+  }
+}

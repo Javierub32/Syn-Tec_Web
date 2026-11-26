@@ -1,0 +1,29 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import ProjectImage from './ProjectImage.astro';
+
+interface Props {
+  project: CollectionEntry<'proyectos'>;
+  featured?: boolean;
+}
+
+const { project, featured = false } = Astro.props;
+const { titulo, descripcion, portada } = project.data;
+const Heading = featured ? 'h1' : 'h2';
+---
+
+<article class:list={['grid gap-6', { 'items-center lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-14': featured }]}>
+  <div class="photo-frame">
+    <ProjectImage
+      photo={portada}
+      widths={featured ? [480, 800, 1200, 1600] : [360, 640, 960]}
+      sizes={featured ? '(min-width: 80rem) 48rem, (min-width: 64rem) 59vw, calc(100vw - 2.5rem)' : '(min-width: 80rem) 37rem, (min-width: 48rem) 46vw, calc(100vw - 2.5rem)'}
+      eager={featured}
+    />
+  </div>
+  <div class="grid justify-items-start gap-4">
+    <Heading class:list={[featured ? 'display-title max-w-[12ch]' : 'card-title']}>{titulo}</Heading>
+    <p class="project-description">{descripcion}</p>
+    <a class="mt-2 border-b border-accent pb-1 text-sm font-medium text-accent hover:text-white" href={`/proyectos/${project.id}/`}>Ver proyecto<span class="sr-only"> {titulo}</span></a>
+  </div>
+</article>

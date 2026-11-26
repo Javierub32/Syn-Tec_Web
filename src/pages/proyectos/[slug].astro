@@ -1,0 +1,30 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import ProjectGallery from '../../components/ProjectGallery.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  return (await getCollection('proyectos')).map((project) => ({
+    params: { slug: project.id },
+    props: { project },
+  }));
+}
+
+interface Props {
+  project: CollectionEntry<'proyectos'>;
+}
+
+const { titulo, descripcion, anio, ubicacion, portada, galeria } = Astro.props.project.data;
+const details = [ubicacion, anio].filter((detail) => detail !== null);
+---
+
+<BaseLayout title={titulo} description={descripcion}>
+  <article class="py-12 md:py-18">
+    <header class="mb-8 grid gap-5 md:mb-12">
+      <h1 class="display-title">{titulo}</h1>
+      <p class="project-description">{descripcion}</p>
+      {details.length > 0 && <p class="text-muted">{details.join(' · ')}</p>}
+    </header>
+    <ProjectGallery portada={portada} galeria={galeria} />
+  </article>
+</BaseLayout>

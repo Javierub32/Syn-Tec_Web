@@ -1,0 +1,31 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { imageUrl } from '../lib/cloudinary';
+import ProjectImage from './ProjectImage.astro';
+
+type Project = CollectionEntry<'proyectos'>['data'];
+
+interface Props {
+  portada: Project['portada'];
+  galeria: Project['galeria'];
+}
+
+const { portada, galeria } = Astro.props;
+---
+
+<section class="grid gap-4 md:grid-cols-2 md:gap-6" aria-label="Galería de fotos">
+  {[portada, ...galeria].map((photo, index) => {
+    const isCover = index === 0;
+    return (
+      <a class:list={['photo-frame block', { 'md:col-span-2': isCover }]} href={imageUrl(photo.url, 1800)}>
+        <ProjectImage
+          photo={photo}
+          widths={isCover ? [480, 800, 1200, 1600] : [360, 640, 960]}
+          sizes={isCover ? '(min-width: 80rem) 75rem, calc(100vw - 2.5rem)' : '(min-width: 80rem) 37rem, (min-width: 48rem) 46vw, calc(100vw - 2.5rem)'}
+          eager={isCover}
+        />
+        <span class="sr-only"> (ver foto ampliada)</span>
+      </a>
+    );
+  })}
+</section>
