@@ -24,3 +24,21 @@ Ej: "@Cloudinary sube estas imágenes a la carpeta "Noche en blanco" y mételas 
 
 - La web es accesible desde: https://syn-tec-web.vercel.app/
 
+## Despliegue en Dokploy
+
+Crea un servicio de tipo **Application** y selecciona el repositorio `Javierub32/Syn-Tec_Web` como fuente de GitHub.
+
+| Campo | Valor |
+| --- | --- |
+| Branch | `main` |
+| Build Path | `/` |
+| Build Type | `Dockerfile` |
+| Dockerfile Path | `Dockerfile` |
+| Docker Context Path | `.` |
+| Docker Build Stage | Dejar vacío |
+| Domains → Container Port | `80` |
+
+El Dockerfile instala las dependencias con `npm ci`, compila Astro con Node 24 y sirve el contenido de `dist/` con Nginx. La web no requiere variables de entorno para compilar ni para arrancar.
+
+Configura un dominio en **Domains** y pulsa **Deploy**. Si quieres que Dokploy publique automáticamente los cambios de `main`, comprueba que **Auto Deploy** esté activado.
+
