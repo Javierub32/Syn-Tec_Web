@@ -1,0 +1,102 @@
+name: Publish and deploy Syn-Tec Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: syn-tec-web-main
+  queue: max
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      dockerhub_updated: ${{ steps.images.outputs.dockerhub_updated }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Build and publish the image
+        id: images
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          ghcr_image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build --platform linux/amd64 \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$ghcr_image:$GITHUB_SHA" .
+          printf '%s\n' "$GHCR_TOKEN" |
+            docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$ghcr_image:$GITHUB_SHA"
+
+          if [[ -n "$DOCKERHUB_USERNAME" ]]; then
+            : "${DOCKERHUB_TOKEN:?Set the DOCKERHUB_TOKEN repository secret}"
+            dockerhub_image="docker.io/${DOCKERHUB_USERNAME,,}/syn-tec-web"
+            printf '%s\n' "$DOCKERHUB_TOKEN" |
+              docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+            docker tag "$ghcr_image:$GITHUB_SHA" "$dockerhub_image:$GITHUB_SHA"
+            docker push "$dockerhub_image:$GITHUB_SHA"
+          fi
+
+          current_main=$(git ls-remote --exit-code origin refs/heads/main | cut -f 1)
+          if [[ "$current_main" != "$GITHUB_SHA" ]]; then
+            echo "main has advanced. Published the commit tag only."
+            exit 0
+          fi
+
+          docker tag "$ghcr_image:$GITHUB_SHA" "$ghcr_image:main"
+          docker push "$ghcr_image:main"
+          if [[ -n "$DOCKERHUB_USERNAME" ]]; then
+            docker tag "$ghcr_image:$GITHUB_SHA" "$dockerhub_image:main"
+            docker push "$dockerhub_image:main"
+            echo 'dockerhub_updated=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: publish
+    if: vars.DOKPLOY_DEPLOY_ENABLED == 'true' && needs.publish.outputs.dockerhub_updated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Dokploy over SSH
+        shell: bash
+        env:
+          SSH_HOST: ${{ vars.DOKPLOY_SSH_HOST }}
+          SSH_PORT: ${{ vars.DOKPLOY_SSH_PORT }}
+          SSH_USER: ${{ vars.DOKPLOY_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.DOKPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DOKPLOY_SSH_KNOWN_HOSTS }}
+          DOKPLOY_TOKEN: ${{ secrets.DOKPLOY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${SSH_HOST:?Set DOKPLOY_SSH_HOST}" "${SSH_USER:?Set DOKPLOY_SSH_USER}"
+          : "${SSH_PRIVATE_KEY:?Set DOKPLOY_SSH_KEY}" "${SSH_KNOWN_HOSTS:?Set DOKPLOY_SSH_KNOWN_HOSTS}"
+          : "${DOKPLOY_TOKEN:?Set DOKPLOY_API_TOKEN}"
+          umask 077
+          ssh_files=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_files"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_files/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_files/known_hosts"
+
+          printf '%s\n' "$DOKPLOY_TOKEN" |
+            ssh -T -p "${SSH_PORT:-22}" -l "$SSH_USER" -i "$ssh_files/key" \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=15 -o "UserKnownHostsFile=$ssh_files/known_hosts" \
+              -- "$SSH_HOST" false
